@@ -205,8 +205,9 @@ let DB = {scadenze:{}, interventi:[], impianti:[]};
 let serverOnline = false;
 
 // ── URL Script ────────────────────────────────────────────────────────
+const SCRIPT_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbyOUHK5OKFQ94pU2MHQgLUAatSKJLZMHeQVrqq6hubfquzuq7tchIdQxR2syYjLPM-f/exec';
 function getScriptUrl() {
-  try { return localStorage.getItem('cao_scriptUrl') || ''; } catch(e) { return ''; }
+  try { return localStorage.getItem('cao_scriptUrl') || SCRIPT_URL_DEFAULT; } catch(e) { return SCRIPT_URL_DEFAULT; }
 }
 function setScriptUrl(u) {
   try { localStorage.setItem('cao_scriptUrl', u); } catch(e) {}
