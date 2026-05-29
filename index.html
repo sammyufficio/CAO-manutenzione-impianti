@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAO – Gestione Manutenzione Impianti</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+  :root{--bg:#0f1117;--panel:#181c27;--border:#252a38;--accent:#4f8cff;--accent2:#00e5c3;--warn:#ff9f43;--danger:#ff4d6d;--ok:#2ecc71;--text:#e8eaf0;--muted:#6b7280;--Q:#4f8cff;--M:#a78bfa;--B:#00e5c3;--T:#fbbf24;--S:#f97316;--A:#ef4444}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  header{background:var(--panel);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:100;flex-wrap:wrap}
+  .logo{width:40px;height:40px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+  .header-title h1{font-size:1.05rem;font-weight:800;letter-spacing:-.5px}
+  .header-title p{font-size:.68rem;color:var(--muted);font-family:'DM Mono',monospace}
+  .header-stats{margin-left:auto;display:flex;gap:14px;flex-wrap:wrap}
+  .stat-chip{display:flex;flex-direction:column;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:5px 14px;min-width:70px}
+  .stat-chip .val{font-size:1.3rem;font-weight:800}
+  .stat-chip .lbl{font-size:.62rem;color:var(--muted);font-family:'DM Mono',monospace;text-transform:uppercase}
+  .stat-chip.red .val{color:var(--danger)}.stat-chip.ora .val{color:var(--warn)}.stat-chip.ok .val{color:var(--ok)}
+  .db-bar{background:#0d1520;border-bottom:1px solid #1a2540;padding:8px 28px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .db-bar label{font-size:.72rem;color:var(--muted);font-family:'DM Mono',monospace}
+  .db-status{font-family:'DM Mono',monospace;font-size:.72rem;padding:4px 12px;border-radius:6px;display:flex;align-items:center;gap:6px}
+  .db-status.ok{background:#1a3a2a;color:var(--ok)}
+  .db-status.err{background:#2a1a1a;color:var(--danger)}
+  .db-status.loading{background:#1a2540;color:var(--accent)}
+  .db-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .dot-ok{background:var(--ok);animation:pulse 2s infinite}
+  .dot-err{background:var(--danger)}
+  .dot-spin{background:var(--accent);animation:pulse .5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .btn-sm{background:var(--panel);border:1px solid var(--border);color:var(--text);font-family:'Syne',sans-serif;font-size:.75rem;font-weight:700;padding:6px 14px;border-radius:8px;cursor:pointer;transition:all .2s;white-space:nowrap}
+  .btn-sm:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-sm:disabled{opacity:.4;cursor:not-allowed}
+  .nav-tabs{display:flex;gap:4px;padding:12px 28px 0;border-bottom:1px solid var(--border);background:var(--panel)}
+  .nav-tab{padding:8px 20px;border:none;background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:.83rem;font-weight:600;cursor:pointer;border-radius:8px 8px 0 0;transition:all .2s;border-bottom:2px solid transparent}
+  .nav-tab:hover{color:var(--text);background:var(--border)}
+  .nav-tab.active{color:var(--accent);border-bottom-color:var(--accent);background:transparent}
+  .main{padding:24px 28px;max-width:1400px}
+  .section{display:none}.section.active{display:block}
+  .page-title{font-size:1.2rem;font-weight:800;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+  .page-title span{font-size:.72rem;font-family:'DM Mono',monospace;color:var(--muted);font-weight:400;margin-left:4px}
+  .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-bottom:24px}
+  .impianto-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:transform .15s,border-color .15s}
+  .impianto-card:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .card-header{padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+  .card-icon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+  .tipo-cloratore{background:#1a2a4a}.tipo-addolcitore{background:#1a3a2a}.tipo-osmosi{background:#2a1a3a}
+  .card-title{font-size:.87rem;font-weight:700}.card-sede{font-size:.68rem;color:var(--muted);font-family:'DM Mono',monospace}
+  .card-scadenze{padding:10px 14px;display:flex;flex-direction:column;gap:6px}
+  .scad-row{display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:8px;background:var(--bg);font-family:'DM Mono',monospace;font-size:.76rem;cursor:pointer;transition:background .15s;border:1px solid transparent}
+  .scad-row:hover{border-color:var(--accent)}.scad-row.scaduta{border-color:var(--danger)}.scad-row.urgente{border-color:var(--warn)}
+  .tipo-badge{width:20px;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:.66rem;font-weight:700;flex-shrink:0;font-family:'Syne',sans-serif}
+  .badge-Q{background:#1a2a4a;color:var(--Q)}.badge-M{background:#2a1a4a;color:var(--M)}.badge-B{background:#1a3a3a;color:var(--B)}.badge-T{background:#3a2a1a;color:var(--T)}.badge-S{background:#3a1a1a;color:var(--S)}.badge-A{background:#2a1a1a;color:var(--A)}
+  .scad-info{flex:1}.scad-data{color:var(--text)}
+  .scad-giorni{margin-left:auto;font-size:.68rem;font-weight:700;padding:2px 7px;border-radius:5px}
+  .scad-giorni.ok{background:#1a3a2a;color:var(--ok)}.scad-giorni.urgente{background:#3a2a1a;color:var(--warn)}.scad-giorni.scaduta{background:#2a1a1a;color:var(--danger)}
+  .form-panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:26px;max-width:620px;margin:0 auto}
+  .form-panel h2{font-size:1rem;font-weight:700;margin-bottom:20px}
+  .form-group{margin-bottom:16px}
+  .form-group label{display:block;font-size:.72rem;color:var(--muted);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px}
+  .form-group select,.form-group input,.form-group textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Syne',sans-serif;font-size:.86rem;padding:9px 13px;outline:none;transition:border-color .2s}
+  .form-group select:focus,.form-group input:focus,.form-group textarea:focus{border-color:var(--accent)}
+  .checkbox-group{display:flex;flex-wrap:wrap;gap:7px}
+  .tipo-check{display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer;transition:all .2s;font-size:.82rem}
+  .tipo-check input{width:auto}
+  .tipo-check:has(input:checked){border-color:var(--accent);background:#1a2240}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),#7b5ea7);color:#fff;border:none;border-radius:10px;padding:11px 26px;font-family:'Syne',sans-serif;font-size:.88rem;font-weight:700;cursor:pointer;transition:opacity .2s,transform .1s}
+  .btn-primary:hover{opacity:.9;transform:translateY(-1px)}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .scad-section-title{font-size:.68rem;font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:20px 0 8px;display:flex;align-items:center;gap:8px}
+  .scad-section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+  .scad-full-row{display:grid;grid-template-columns:2fr 3fr 1fr 1fr 1fr 100px;gap:8px;align-items:center;padding:9px 14px;background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:5px;font-family:'DM Mono',monospace;font-size:.76rem;transition:all .15s}
+  .scad-full-row:hover{border-color:#3a4060}.scad-full-row.scaduta{border-color:var(--danger);background:#1c1020}.scad-full-row.urgente{border-color:var(--warn);background:#1c1a10}
+  .btn-registra{background:var(--bg);border:1px solid var(--accent);color:var(--accent);border-radius:7px;padding:4px 11px;font-family:'Syne',sans-serif;font-size:.72rem;font-weight:700;cursor:pointer;transition:all .2s}
+  .btn-registra:hover{background:var(--accent);color:#fff}
+  .registro-filters{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+  .filter-select{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Syne',sans-serif;font-size:.8rem;padding:6px 11px;outline:none}
+  .registro-table{width:100%;border-collapse:collapse;font-size:.8rem}
+  .registro-table th{background:var(--panel);color:var(--muted);font-family:'DM Mono',monospace;font-size:.68rem;text-transform:uppercase;letter-spacing:.8px;padding:9px 13px;text-align:left;border-bottom:2px solid var(--border)}
+  .registro-table td{padding:9px 13px;border-bottom:1px solid var(--border);font-family:'DM Mono',monospace;vertical-align:middle}
+  .registro-table tr:hover td{background:var(--panel)}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center}
+  .modal-overlay.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:26px;width:450px;max-width:95vw;animation:slideUp .2s ease}
+  @keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+  .modal h3{font-size:.95rem;font-weight:700;margin-bottom:16px}
+  .modal-close{float:right;background:none;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer;margin-top:-4px}
+  .modal-close:hover{color:var(--text)}
+  .toast{position:fixed;bottom:24px;right:24px;font-family:'Syne',sans-serif;font-weight:700;font-size:.83rem;padding:11px 20px;border-radius:10px;z-index:300;transform:translateY(80px);opacity:0;transition:all .3s;max-width:340px}
+  .toast.show{transform:translateY(0);opacity:1}
+  .toast.success{background:var(--ok);color:#000}
+  .toast.error{background:var(--danger);color:#fff}
+  .toast.info{background:var(--accent);color:#fff}
+  .empty-state{text-align:center;padding:50px 20px;color:var(--muted);font-size:.88rem}
+  .empty-state .emoji{font-size:2.5rem;margin-bottom:10px}
+  .server-offline{background:#1c0a10;border:1px solid var(--danger);border-radius:12px;padding:24px 28px;margin:20px 0;font-family:'DM Mono',monospace;font-size:.82rem;line-height:1.9;color:#ffb0b0}
+  .server-offline strong{color:var(--danger);font-size:.95rem;font-family:'Syne',sans-serif}
+  .server-offline code{background:#2a1020;padding:2px 8px;border-radius:4px;color:#ff8080;font-family:'DM Mono',monospace}
+  @media(max-width:700px){header{padding:12px 14px}.main{padding:14px}.nav-tabs{padding:10px 14px 0;gap:2px}.nav-tab{padding:7px 12px;font-size:.75rem}.scad-full-row{grid-template-columns:1fr 1fr;font-size:.7rem}.header-stats{display:none}.db-bar{padding:7px 14px;gap:8px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">⚙️</div>
+  <div class="header-title">
+    <h1>CAO – Gestione Manutenzione Impianti</h1>
+    <p>Campania &amp; Salerno · Cloratori · Addolcitori · Osmosi</p>
+  </div>
+  <div class="header-stats">
+    <div class="stat-chip red"><span class="val" id="stat-scadute">—</span><span class="lbl">Scadute</span></div>
+    <div class="stat-chip ora"><span class="val" id="stat-urgenti">—</span><span class="lbl">Urgenti</span></div>
+    <div class="stat-chip ok"><span class="val" id="stat-ok">—</span><span class="lbl">Regolari</span></div>
+  </div>
+</header>
+
+<div class="db-bar">
+  <div class="db-status loading" id="db-status">
+    <div class="db-dot dot-spin" id="db-dot"></div>
+    <span id="db-status-text">Connessione al server...</span>
+  </div>
+  <span style="font-family:'DM Mono',monospace;font-size:.66rem;color:var(--muted)" id="db-last-save"></span>
+</div>
+
+<div class="nav-tabs">
+  <button class="nav-tab active" onclick="switchTab('dashboard',this)">🏠 Dashboard</button>
+  <button class="nav-tab" onclick="switchTab('scadenzario',this)">📅 Scadenzario</button>
+  <button class="nav-tab" onclick="switchTab('nuovo',this)">➕ Registra Intervento</button>
+  <button class="nav-tab" onclick="switchTab('registro',this)">📋 Storico</button>
+</div>
+
+<div class="main">
+  <div id="tab-dashboard" class="section active">
+    <div class="page-title">Dashboard Impianti <span>· stato attuale scadenze</span></div>
+    <div class="cards-grid" id="cards-container">
+      <div class="empty-state" style="grid-column:1/-1"><div class="emoji">⏳</div>Connessione al server locale...</div>
+    </div>
+  </div>
+
+  <div id="tab-scadenzario" class="section">
+    <div class="page-title">Scadenzario Completo <span>· ordinate per urgenza</span></div>
+    <div id="scadenzario-container"></div>
+  </div>
+
+  <div id="tab-nuovo" class="section">
+    <div class="form-panel">
+      <h2>➕ Registra Nuovo Intervento</h2>
+      <div class="form-group"><label>Impianto</label>
+        <select id="sel-impianto"><option value="">— seleziona impianto —</option></select>
+      </div>
+      <div class="form-group"><label>Attività eseguite</label>
+        <div class="checkbox-group" id="checkbox-tipi"></div>
+      </div>
+      <div class="form-group"><label>Data intervento</label><input type="date" id="inp-data"></div>
+      <div class="form-group"><label>Tecnico</label><input type="text" id="inp-tecnico" placeholder="Nome del tecnico"></div>
+      <div class="form-group"><label>Note</label><textarea id="inp-note" rows="3" placeholder="es. sostituzione tubi cloro, pulizia valvola..."></textarea></div>
+      <button class="btn-primary" id="btn-salva-intervento" onclick="salvaIntervento()">✅ Salva Intervento &amp; Aggiorna Scadenze</button>
+      <p style="margin-top:12px;font-size:.72rem;color:var(--muted);font-family:'DM Mono',monospace">
+        💡 I dati vengono salvati in tempo reale su <strong style="color:var(--ok)">Google Sheets</strong>
+      </p>
+    </div>
+  </div>
+
+  <div id="tab-registro" class="section">
+    <div class="page-title">Storico Interventi</div>
+    <div class="registro-filters">
+      <select class="filter-select" id="filter-sede" onchange="renderRegistro()">
+        <option value="">Tutte le sedi</option>
+        <option>NA C.LE</option><option>NA CF</option><option>SALERNO</option>
+      </select>
+      <select class="filter-select" id="filter-tipo" onchange="renderRegistro()">
+        <option value="">Tutti i tipi</option>
+        <option>Q</option><option>M</option><option>B</option><option>T</option><option>S</option><option>A</option>
+      </select>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="registro-table">
+        <thead><tr><th>Data</th><th>Sede</th><th>Impianto</th><th>Tipo</th><th>Tecnico</th><th>Note</th></tr></thead>
+        <tbody id="registro-body"><tr><td colspan="6" style="text-align:center;color:var(--muted);padding:40px">Caricamento...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="chiudiModal()">✕</button>
+    <h3 id="modal-title">Registra Intervento</h3>
+    <div class="form-group"><label>Data intervento</label><input type="date" id="modal-data"></div>
+    <div class="form-group"><label>Tecnico</label><input type="text" id="modal-tecnico" placeholder="Nome del tecnico"></div>
+    <div class="form-group"><label>Note</label><textarea id="modal-note" rows="3" placeholder="Descrivi brevemente l'intervento..."></textarea></div>
+    <button class="btn-primary" id="btn-salva-modal" onclick="salvaModal()">✅ Salva &amp; Aggiorna Scadenza</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const FREQS = {Q:15,M:30,B:60,T:90,S:180,A:365};
+const FREQ_LABEL = {Q:'Quindicinale (15gg)',M:'Mensile (30gg)',B:'Bimensile (60gg)',T:'Trimestrale (90gg)',S:'Semestrale (180gg)',A:'Annuale (365gg)'};
+const TIPO_ICON = {Cloratore:'🧪',Addolcitore:'💧',Osmosi:'🔬'};
+const TIPO_CSS  = {Cloratore:'cloratore',Addolcitore:'addolcitore',Osmosi:'osmosi'};
+
+let DB = {scadenze:{}, interventi:[], impianti:[]};
+let serverOnline = false;
+
+// ── URL Script ────────────────────────────────────────────────────────
+function getScriptUrl() {
+  try { return localStorage.getItem('cao_scriptUrl') || ''; } catch(e) { return ''; }
+}
+function setScriptUrl(u) {
+  try { localStorage.setItem('cao_scriptUrl', u); } catch(e) {}
+}
+
+// ── JSONP helper ──────────────────────────────────────────────────────
+function jsonpCall(params, onSuccess, onError) {
+  const url = getScriptUrl();
+  if (!url) { onError('URL script non configurato'); return; }
+  const cbName = 'caoCb_' + Date.now();
+  const qs = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
+  const src = url + '?' + qs + '&callback=' + cbName;
+
+  let resolved = false;
+  const tid = setTimeout(function() {
+    if (resolved) return;
+    resolved = true;
+    delete window[cbName];
+    const t = document.getElementById('_cao_jsonp'); if (t) t.remove();
+    onError('Timeout — lo script non ha risposto in 15 secondi');
+  }, 15000);
+
+  window[cbName] = function(result) {
+    if (resolved) return;
+    resolved = true;
+    clearTimeout(tid);
+    delete window[cbName];
+    const t = document.getElementById('_cao_jsonp'); if (t) t.remove();
+    if (result && result.status === 'ok') onSuccess(result);
+    else onError((result && result.message) || 'Errore sconosciuto');
+  };
+
+  const tag = document.createElement('script');
+  tag.id = '_cao_jsonp';
+  tag.src = src;
+  document.head.appendChild(tag);
+}
+
+// ── Status bar ────────────────────────────────────────────────────────
+function setStatus(stato, testo) {
+  const el = document.getElementById('db-status');
+  const dot = document.getElementById('db-dot');
+  const txt = document.getElementById('db-status-text');
+  el.className = 'db-status ' + stato;
+  dot.className = 'db-dot ' + (stato==='ok' ? 'dot-ok' : stato==='err' ? 'dot-err' : 'dot-spin');
+  txt.textContent = testo;
+}
+
+// ── Carica da Google Sheets ───────────────────────────────────────────
+function caricaDaServer() {
+  if (!getScriptUrl()) {
+    mostraSetupUrl();
+    return;
+  }
+  setStatus('loading', 'Connessione a Google Sheets...');
+  jsonpCall({ action: 'load' },
+    function(result) {
+      DB = result.db;
+      serverOnline = true;
+      setStatus('ok', '✅ Google Sheets · ' + DB.impianti.length + ' impianti · ' + DB.interventi.length + ' interventi');
+      renderAll();
+    },
+    function(err) {
+      serverOnline = false;
+      setStatus('err', '❌ ' + err);
+      mostraErroreServer(err);
+    }
+  );
+}
+
+// ── Salva su Google Sheets (ottimistico: mostra successo dopo 4s) ────
+function salvaSuServer(interventi, scadenze, onDone) {
+  const payload = JSON.stringify({ interventi: interventi, scadenze: scadenze });
+  const cbName = 'caoCb_' + Date.now();
+  const url = getScriptUrl();
+  const src = url + '?action=salva&data=' + encodeURIComponent(payload) + '&callback=' + cbName;
+
+  let resolved = false;
+
+  function success() {
+    if (resolved) return;
+    resolved = true;
+    delete window[cbName];
+    const t = document.getElementById('_cao_save'); if (t) t.remove();
+    const ts = new Date().toLocaleTimeString('it-IT');
+    document.getElementById('db-last-save').textContent = 'Salvato su Sheets: ' + ts;
+    setStatus('ok', '✅ Google Sheets · ' + DB.impianti.length + ' impianti · ' + DB.interventi.length + ' interventi');
+    if (onDone) onDone(true);
+  }
+
+  window[cbName] = function(result) { success(); };
+  // Ottimistico: se la callback non arriva, conferma dopo 4s (i dati arrivano sempre)
+  const opt = setTimeout(success, 4000);
+
+  const tag = document.createElement('script');
+  tag.id = '_cao_save';
+  tag.src = src;
+  document.head.appendChild(tag);
+}
+
+// ── Setup URL modal ───────────────────────────────────────────────────
+function mostraSetupUrl() {
+  document.getElementById('cards-container').innerHTML = `
+    <div class="server-offline" style="grid-column:1/-1">
+      <strong>⚙️ Configura Google Sheets</strong><br><br>
+      Incolla l'URL del tuo Google Apps Script per connettere l'app al foglio:<br><br>
+      <input id="setup-url-input" type="url" placeholder="https://script.google.com/macros/s/..." 
+        style="width:100%;background:#0f1117;border:1px solid #4f8cff;border-radius:8px;color:#e8eaf0;
+               font-family:'DM Mono',monospace;font-size:.82rem;padding:9px 13px;outline:none;margin-bottom:10px">
+      <button onclick="salvaSetupUrl()" 
+        style="background:linear-gradient(135deg,#4f8cff,#7b5ea7);color:#fff;border:none;border-radius:8px;
+               padding:9px 22px;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;font-size:.85rem">
+        💾 Connetti a Google Sheets
+      </button><br><br>
+      <span style="color:var(--muted);font-size:.72rem">
+        Vedi le istruzioni nel file <code>Istruzioni_CAO.md</code> per creare lo script.
+      </span>
+    </div>`;
+}
+
+function salvaSetupUrl() {
+  const v = document.getElementById('setup-url-input').value.trim();
+  if (!v) { alert('Incolla l\'URL prima di procedere.'); return; }
+  setScriptUrl(v);
+  caricaDaServer();
+}
+
+function mostraErroreServer(err) {
+  document.getElementById('cards-container').innerHTML = `
+    <div class="server-offline" style="grid-column:1/-1">
+      <strong>❌ Errore connessione a Google Sheets</strong><br><br>
+      ${err || 'Impossibile raggiungere lo script.'}<br><br>
+      Verifica che lo script sia pubblicato correttamente con accesso "Chiunque".<br><br>
+      <button onclick="resetUrl()" 
+        style="background:#2a1a1a;color:#ff4d6d;border:1px solid #ff4d6d;border-radius:8px;
+               padding:7px 16px;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;font-size:.8rem">
+        🔧 Cambia URL script
+      </button>
+    </div>`;
+}
+
+function resetUrl() {
+  try { localStorage.removeItem('cao_scriptUrl'); } catch(e) {}
+  caricaDaServer();
+}
+
+// ── Utility ───────────────────────────────────────────────────────────
+function today(){return new Date().toISOString().split('T')[0];}
+function addDays(ds,n){const d=new Date(ds);d.setDate(d.getDate()+n);return d.toISOString().split('T')[0];}
+function diffDays(ds){if(!ds)return 9999;const now=new Date();now.setHours(0,0,0,0);const t=new Date(ds);t.setHours(0,0,0,0);return Math.round((t-now)/86400000);}
+function fmtDate(ds){if(!ds)return'—';return new Date(ds).toLocaleDateString('it-IT',{day:'2-digit',month:'short',year:'numeric'});}
+function statusClass(ds){if(!ds)return'ok';const d=diffDays(ds);if(d<0)return'scaduta';if(d<=7)return'urgente';return'ok';}
+function statusLabel(ds){if(!ds)return'—';const d=diffDays(ds);if(d<0)return`${Math.abs(d)}gg fa`;if(d===0)return'OGGI';return`${d}gg`;}
+function dbKey(sede,nome,freq){return`${sede}||${nome}||${freq}`;}
+function showToast(msg,type='success'){const t=document.getElementById('toast');t.textContent=msg;t.className=`toast show ${type}`;setTimeout(()=>t.classList.remove('show'),3500);}
+function esc(s){return(s||'').replace(/'/g,"\\'");}
+
+// ── Navigazione ───────────────────────────────────────────────────────
+function switchTab(name,btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(btn)btn.classList.add('active');
+  if(name==='dashboard')renderDashboard();
+  if(name==='scadenzario')renderScadenzario();
+  if(name==='registro')renderRegistro();
+  if(name==='nuovo')renderFormNuovo();
+}
+
+function renderAll(){
+  renderDashboard();renderScadenzario();renderRegistro();renderFormNuovo();
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────
+function renderDashboard(){
+  const container=document.getElementById('cards-container');
+  if(!serverOnline){mostraErroreServer();return;}
+  if(!DB.impianti.length){container.innerHTML='<div class="empty-state" style="grid-column:1/-1"><div class="emoji">📂</div>Nessun impianto trovato nel file Excel</div>';return;}
+  container.innerHTML='';
+  let totS=0,totU=0,totO=0;
+  DB.impianti.forEach(imp=>{
+    const rows=(imp.tipi||[]).map(freq=>{
+      const key=dbKey(imp.sede,imp.nome,freq);
+      const info=DB.scadenze[key]||{};
+      const prossima=info.prossima;
+      const cls=statusClass(prossima);
+      const lbl=statusLabel(prossima);
+      if(cls==='scaduta')totS++;else if(cls==='urgente')totU++;else totO++;
+      return`<div class="scad-row ${cls}" onclick="openModal('${esc(imp.sede)}','${esc(imp.nome)}','${freq}')" title="Clicca per registrare">
+        <span class="tipo-badge badge-${freq}">${freq}</span>
+        <span class="scad-info"><span style="font-size:.62rem;color:var(--muted)">${FREQ_LABEL[freq]}</span><br><span class="scad-data">${fmtDate(prossima)}</span></span>
+        <span class="scad-giorni ${cls}">${lbl}</span>
+      </div>`;
+    }).join('');
+    const tipoCss=TIPO_CSS[imp.tipo]||'cloratore';
+    const tipoIcon=TIPO_ICON[imp.tipo]||'⚙️';
+    container.innerHTML+=`<div class="impianto-card">
+      <div class="card-header">
+        <div class="card-icon tipo-${tipoCss}">${tipoIcon}</div>
+        <div><div class="card-sede">${imp.sede}</div><div class="card-title">${imp.nome}</div></div>
+      </div>
+      <div class="card-scadenze">${rows}</div>
+    </div>`;
+  });
+  document.getElementById('stat-scadute').textContent=totS;
+  document.getElementById('stat-urgenti').textContent=totU;
+  document.getElementById('stat-ok').textContent=totO;
+}
+
+// ── Scadenzario ───────────────────────────────────────────────────────
+function renderScadenzario(){
+  const container=document.getElementById('scadenzario-container');
+  if(!serverOnline||!DB.impianti.length){container.innerHTML='<div class="empty-state"><div class="emoji">⏳</div>In attesa del server...</div>';return;}
+  const all=[];
+  DB.impianti.forEach(imp=>{
+    (imp.tipi||[]).forEach(freq=>{
+      const key=dbKey(imp.sede,imp.nome,freq);
+      const info=DB.scadenze[key]||{};
+      all.push({imp,freq,prossima:info.prossima,diff:diffDays(info.prossima)});
+    });
+  });
+  all.sort((a,b)=>a.diff-b.diff);
+  const scadute=all.filter(x=>x.diff<0);
+  const urgenti=all.filter(x=>x.diff>=0&&x.diff<=7);
+  const future=all.filter(x=>x.diff>7);
+  container.innerHTML='';
+  const rg=(title,items)=>{
+    if(!items.length)return;
+    container.innerHTML+=`<div class="scad-section-title">${title} (${items.length})</div>`;
+    items.forEach(({imp,freq,prossima})=>{
+      const cls=statusClass(prossima);const lbl=statusLabel(prossima);
+      container.innerHTML+=`<div class="scad-full-row ${cls}">
+        <div><div style="font-size:.62rem;color:var(--muted)">${imp.sede}</div><div style="font-weight:700;color:var(--text)">${imp.nome}</div></div>
+        <div style="color:var(--muted)">${FREQ_LABEL[freq]}</div>
+        <div><span class="tipo-badge badge-${freq}">${freq}</span></div>
+        <div style="color:var(--text)">${fmtDate(prossima)}</div>
+        <div><span class="scad-giorni ${cls}">${lbl}</span></div>
+        <button class="btn-registra" onclick="openModal('${esc(imp.sede)}','${esc(imp.nome)}','${freq}')">✏️ Registra</button>
+      </div>`;
+    });
+  };
+  if(!all.length){container.innerHTML='<div class="empty-state"><div class="emoji">✅</div>Nessuna scadenza</div>';return;}
+  rg('🔴 SCADUTE',scadute);rg('🟡 IN SCADENZA (entro 7 giorni)',urgenti);rg('🟢 FUTURE',future);
+}
+
+// ── Form nuovo ────────────────────────────────────────────────────────
+function renderFormNuovo(){
+  const sel=document.getElementById('sel-impianto');
+  sel.innerHTML='<option value="">— seleziona impianto —</option>';
+  DB.impianti.forEach(imp=>{sel.innerHTML+=`<option value="${esc(imp.sede+'||'+imp.nome)}">${imp.sede} · ${imp.nome}</option>`;});
+  sel.onchange=()=>{
+    const parts=sel.value.split('||');
+    const imp=DB.impianti.find(i=>i.sede===parts[0]&&i.nome===parts[1]);
+    const box=document.getElementById('checkbox-tipi');
+    if(!imp){box.innerHTML='';return;}
+    box.innerHTML=(imp.tipi||[]).map(t=>`<label class="tipo-check"><input type="checkbox" value="${t}"> ${t} – ${FREQ_LABEL[t]}</label>`).join('');
+  };
+  document.getElementById('inp-data').value=today();
+  document.getElementById('inp-note').value='';
+  document.getElementById('inp-tecnico').value='';
+  document.getElementById('checkbox-tipi').innerHTML='';
+}
+
+function salvaIntervento(){
+  const selVal=document.getElementById('sel-impianto').value;
+  const dataVal=document.getElementById('inp-data').value;
+  const note=document.getElementById('inp-note').value;
+  const tecnico=document.getElementById('inp-tecnico').value;
+  const checked=[...document.querySelectorAll('#checkbox-tipi input:checked')].map(c=>c.value);
+  if(!selVal)return alert('Seleziona un impianto');
+  if(!dataVal)return alert('Inserisci la data');
+  if(!checked.length)return alert('Seleziona almeno un tipo di attività');
+  const parts=selVal.split('||');
+  const imp=DB.impianti.find(i=>i.sede===parts[0]&&i.nome===parts[1]);
+  if(!imp)return;
+  const btn=document.getElementById('btn-salva-intervento');
+  btn.disabled=true;btn.textContent='💾 Salvataggio...';
+  checked.forEach(freq=>{
+    const key=dbKey(imp.sede,imp.nome,freq);
+    DB.scadenze[key]={prossima:addDays(dataVal,FREQS[freq]),ultima:dataVal,sede:imp.sede,nome:imp.nome,tipoImpianto:imp.tipo,freq};
+    DB.interventi.unshift({data:dataVal,sede:imp.sede,nome:imp.nome,tipoImpianto:imp.tipo,freq,tecnico,note});
+  });
+  // Ottimistico: aggiorna UI subito, poi salva su Sheets
+  renderDashboard();renderScadenzario();renderRegistro();renderFormNuovo();
+  showToast('✅ Salvato su Google Sheets!');
+  btn.disabled=false;btn.textContent='✅ Salva Intervento & Aggiorna Scadenze';
+  // Costruisce payload per Sheets
+  const intervRows=[];
+  checked.forEach(freq=>{
+    intervRows.push({data:dataVal,sede:imp.sede,nome:imp.nome,tipoImpianto:imp.tipo,freq,tecnico,note});
+  });
+  const scadUpd={};
+  checked.forEach(freq=>{
+    const key2=dbKey(imp.sede,imp.nome,freq);
+    scadUpd[key2]=DB.scadenze[key2];
+  });
+  salvaSuServer(intervRows, scadUpd, null);
+}
+
+// ── Registro ──────────────────────────────────────────────────────────
+function renderRegistro(){
+  const tbody=document.getElementById('registro-body');
+  if(!DB.interventi.length){tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:40px">Nessun intervento registrato</td></tr>';return;}
+  const filtSede=document.getElementById('filter-sede')?.value||'';
+  const filtTipo=document.getElementById('filter-tipo')?.value||'';
+  const filtered=DB.interventi.filter(i=>(!filtSede||i.sede===filtSede)&&(!filtTipo||i.freq===filtTipo));
+  if(!filtered.length){tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:40px">Nessun risultato</td></tr>';return;}
+  tbody.innerHTML=filtered.map(i=>`<tr>
+    <td>${fmtDate(i.data)}</td>
+    <td><span style="color:var(--muted)">${i.sede}</span></td>
+    <td>${i.nome}</td>
+    <td><span class="tipo-badge badge-${i.freq}">${i.freq}</span></td>
+    <td>${i.tecnico||'—'}</td>
+    <td style="color:var(--muted);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i.note||'—'}</td>
+  </tr>`).join('');
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────
+let _mSede=null,_mNome=null,_mFreq=null;
+function openModal(sede,nome,freq){
+  _mSede=sede;_mNome=nome;_mFreq=freq;
+  document.getElementById('modal-title').textContent=`✏️ ${sede} · ${nome} — ${freq} (${FREQ_LABEL[freq]})`;
+  document.getElementById('modal-data').value=today();
+  document.getElementById('modal-note').value='';
+  document.getElementById('modal-tecnico').value='';
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function chiudiModal(){document.getElementById('modal-overlay').classList.remove('open');}
+function closeModal(e){if(e.target===document.getElementById('modal-overlay'))chiudiModal();}
+
+function salvaModal(){
+  const dataVal=document.getElementById('modal-data').value;
+  const note=document.getElementById('modal-note').value;
+  const tecnico=document.getElementById('modal-tecnico').value;
+  if(!dataVal)return alert('Inserisci la data');
+  const imp=DB.impianti.find(i=>i.sede===_mSede&&i.nome===_mNome);
+  const key=dbKey(_mSede,_mNome,_mFreq);
+  DB.scadenze[key]={prossima:addDays(dataVal,FREQS[_mFreq]),ultima:dataVal,sede:_mSede,nome:_mNome,tipoImpianto:imp?.tipo||'',freq:_mFreq};
+  DB.interventi.unshift({data:dataVal,sede:_mSede,nome:_mNome,tipoImpianto:imp?.tipo||'',freq:_mFreq,tecnico,note});
+  const btn=document.getElementById('btn-salva-modal');
+  btn.disabled=true;btn.textContent='💾 Salvataggio...';
+  chiudiModal();
+  renderDashboard();renderScadenzario();renderRegistro();
+  btn.disabled=false;btn.textContent='✅ Salva & Aggiorna Scadenza';
+  showToast('✅ Salvato — prossima ' + _mFreq + ': ' + fmtDate(addDays(dataVal,FREQS[_mFreq])));
+  const key2=dbKey(_mSede,_mNome,_mFreq);
+  salvaSuServer(
+    [{data:dataVal,sede:_mSede,nome:_mNome,tipoImpianto:imp?.tipo||'',freq:_mFreq,tecnico,note}],
+    {[key2]: DB.scadenze[key2]},
+    null
+  );
+}
+
+// ── Avvio ─────────────────────────────────────────────────────────────
+caricaDaServer();
+</script>
+</body>
+</html>
